@@ -6,6 +6,7 @@
 #pragma once
 
 #include "trtmc/internal/config.h"
+#include "trtmc/internal/matrix.h"
 #include "trtmc/internal/scores.h"
 #include "trtmc/internal/text.h"
 
@@ -64,6 +65,23 @@ struct AudioLanguageIdentificationRequest {
 };
 struct AudioToClassScoresRequest {
     AudioView audio;
+};
+struct AudioToFrameFeaturesRequest {
+    AudioView audio;
+};
+struct AudioFrameFeaturesResult {
+    FloatMatrix features;    // [time,feature component], oldest frame first.
+    uint32_t sample_rate{0}; // Rate defining the timing grid, after any family resampling.
+    uint64_t frame_stride_samples{0};
+    double first_frame_center_samples{0}; // Anchor, not a bound on contextual receptive field.
+};
+class IAudioToFrameFeatures {
+  public:
+    using TaskInterface = IAudioToFrameFeatures;
+    static constexpr std::string_view kTask = "audio_to_frame_features";
+    virtual ~IAudioToFrameFeatures() = default;
+    // Borrowed PCM through return. The family owns normalization and frame alignment.
+    virtual AudioFrameFeaturesResult run(const AudioToFrameFeaturesRequest&, ConfigView) = 0;
 };
 struct SpeechToSpeechResponseRequest {
     AudioView audio;
