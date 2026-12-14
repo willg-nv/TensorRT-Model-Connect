@@ -522,8 +522,9 @@ class Transcriber final : public internal::IModel, public internal::ISpeechTrans
 } // namespace trtmc::nemotron35_transcribe
 
 extern "C" trtmc::ITask* trtmc_create_family(const trtmc::FamilyContext& context) {
-    if (context.reader.info().task != trtmc::internal::ISpeechTranscription::kTask ||
-        context.kv_cache_size_bytes != 0)
-        throw std::invalid_argument("unsupported Nemotron 3.5 Transcribe task or cache override");
+    if (context.kv_cache_size_bytes != 0)
+        throw std::invalid_argument("nemotron35_transcribe does not support --kv-cache-size");
+    if (context.reader.info().task != trtmc::internal::ISpeechTranscription::kTask)
+        throw std::invalid_argument("unsupported Nemotron 3.5 Transcribe task");
     return new trtmc::nemotron35_transcribe::Transcriber(context);
 }

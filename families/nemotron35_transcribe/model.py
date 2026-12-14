@@ -13,22 +13,12 @@ import numpy as np
 import torch
 
 from .decoder import FP32, Input, Plan, build_plans, compile_plan, write_weights
+from .decoder_graphs import AcousticGraph
 
 TASK = "speech_transcription"
 MAX_AUDIO_SECONDS = 30
 DEFAULT_SEQUENCE_ROWS = 768
 DEFAULT_GENERATION_TOKENS = 200
-
-
-class AcousticGraph(torch.nn.Module):
-    def __init__(self, tower, projector):
-        super().__init__()
-        self.tower = tower
-        self.projector = projector
-
-    def forward(self, features, padding_mask):
-        output = self.tower(input_features=features, input_features_mask=padding_mask == 0)
-        return self.projector(output.last_hidden_state).to(torch.bfloat16)
 
 
 def processor_contract(checkpoint, processor, config):
@@ -136,7 +126,9 @@ def build(request, writer):
         raise ValueError("Nemotron 3.5 Transcribe requires speech_transcription, trt and bf16")
     if request.max_batch_size != 1 or request.tensor_parallel_size != 1 or request.context_parallel_size != 1:
         raise ValueError("Nemotron 3.5 Transcribe supports batch one on one GPU")
-    if request.quantization not in (None, "none") or request.fp32_layers or request.dynamic_kv_cache:
+    if request.dynamic_kv_cache:
+        raise NotImplementedError("nemotron35_transcribe does not support dynamic_kv_cache")
+    if request.quantization not in (None, "none") or request.fp32_layers:
         raise ValueError("unsupported Nemotron 3.5 Transcribe build options")
     if any(value is not None for value in (
         request.image_height, request.image_width, request.video_num_frames, request.mtp_seq_len
@@ -156,7 +148,7 @@ def build(request, writer):
     audio_rows = contract["audio_frames"] // contract["subsampling_factor"]
     if not audio_rows + len(contract["prefix"]) + len(contract["suffix"]) < rows <= 2048:
         raise ValueError("sequence capacity must hold a 30-second prompt and a generated token, at most 2048 rows")
-    writer.set_header(family="nemotron35_transcribe", task=TASK, backend=request.backend)
+    writer.set_header(family="nemotron35_transcribe", task=request.task, backend=request.backend)
     write_acoustic_plan(checkpoint, contract, writer, verbose=request.verbose)
     build_plans(text, rows, writer, verbose=request.verbose)
     weights = write_weights(checkpoint / "model.safetensors", text, writer)

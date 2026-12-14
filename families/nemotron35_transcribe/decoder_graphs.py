@@ -219,3 +219,14 @@ class LanguageHead(nn.Module):
 
     def forward(self, hidden, norm, weight):
         return linear(normalize(hidden, norm, self.epsilon), weight).float()
+
+
+class AcousticGraph(torch.nn.Module):
+    def __init__(self, tower, projector):
+        super().__init__()
+        self.tower = tower
+        self.projector = projector
+
+    def forward(self, features, padding_mask):
+        output = self.tower(input_features=features, input_features_mask=padding_mask == 0)
+        return self.projector(output.last_hidden_state).to(torch.bfloat16)

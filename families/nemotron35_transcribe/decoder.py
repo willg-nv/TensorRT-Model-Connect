@@ -197,8 +197,8 @@ def compile_plan(plan, section, folder, *, verbose=False):
         errors = "\n".join(str(parser.get_error(i)) for i in range(parser.num_errors))
         raise RuntimeError(f"TensorRT decoder graph parse failed:\n{errors}")
     settings = builder.create_builder_config()
-    settings.clear_flag(trt.BuilderFlag.TF32)
     settings.builder_optimization_level = 1
+    settings.clear_flag(trt.BuilderFlag.TF32)
     if axes:
         profile = builder.create_optimization_profile()
         for name in axes:

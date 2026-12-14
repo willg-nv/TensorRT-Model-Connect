@@ -7,7 +7,6 @@
   "task": "speech_transcription",
   "precision": "bf16",
   "max_sequence_length": 768,
-  "tensor_parallel_size": 1,
   "testcases": [
     {
       "name": "nemotron35-transcribe-librispeech",
