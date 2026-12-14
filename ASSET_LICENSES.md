@@ -385,6 +385,7 @@ International license:
 - `families/mimi/tests/data/librispeech-test-clean-6930-75918-0003.wav`
 - `families/moonshine_streaming/tests/data/librispeech-test-clean-6930-75918-0003.wav`
 - `families/nemotron3_diarization/tests/data/librispeech-test-clean-6930-75918-0003.wav`
+- `families/nemotron35_transcribe/tests/data/librispeech-test-clean-6930-75918-0003.wav`
 - `families/qwen2_audio/tests/data/librispeech-test-clean-6930-75918-0003.wav`
 - `families/qwen3_asr/tests/data/librispeech-test-clean-6930-75918-0003.wav`
 - `families/sew_d/tests/data/librispeech-test-clean-6930-75918-0003.wav`
@@ -397,8 +398,8 @@ International license:
 - `families/wavlm/tests/data/librispeech-test-clean-6930-75918-0003.wav`
 - `families/whisper/tests/data/librispeech-test-clean-6930-75918-0003.wav`
 
-`families/wavlm/tests/data/librispeech-test-clean-6930-75918-0003.txt` is the
-utterance's transcript from the same LibriSpeech release.
+The matching text fixtures in `families/nemotron35_transcribe/tests/data/` and
+`families/wavlm/tests/data/` contain the utterance's transcript from the same LibriSpeech release.
 
 LibriSpeech was prepared by Vassil Panayotov with the assistance of Daniel Povey
 and is derived from LibriVox public-domain audiobooks.

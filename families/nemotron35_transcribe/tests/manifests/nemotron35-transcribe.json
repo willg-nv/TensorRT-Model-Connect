@@ -1,0 +1,20 @@
+{
+  "name": "nemotron35-transcribe",
+  "hf_id": "nvidia/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B",
+  "hf_revision": "c889ab03f31f12d73b74227bc56f3d3b22ac1fa6",
+  "bundle": "nemotron35-transcribe.bundle",
+  "family": "nemotron35_transcribe",
+  "task": "speech_transcription",
+  "precision": "bf16",
+  "max_sequence_length": 768,
+  "tensor_parallel_size": 1,
+  "testcases": [
+    {
+      "name": "nemotron35-transcribe-librispeech",
+      "premerge": true,
+      "test_input_audio": "data/librispeech-test-clean-6930-75918-0003.wav",
+      "transcript": "data/librispeech-test-clean-6930-75918-0003.txt",
+      "max_new_tokens": 200
+    }
+  ]
+}
