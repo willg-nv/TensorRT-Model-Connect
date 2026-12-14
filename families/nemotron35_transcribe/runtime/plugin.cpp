@@ -51,7 +51,8 @@ HostTensor copy(const Tensor& tensor) {
     return {{begin, begin + tensor.nbytes()}, tensor.shape, tensor.dtype};
 }
 
-template <typename T> T load(const char* source) {
+template <typename T>
+T load(const char* source) {
     T value;
     std::memcpy(&value, source, sizeof(value));
     return value;
@@ -220,8 +221,7 @@ struct Assignment {
 
 class Transcriber final : public internal::IModel, public internal::ISpeechTranscription {
   public:
-    explicit Transcriber(const FamilyContext& context)
-        : bundle_(context.reader) {
+    explicit Transcriber(const FamilyContext& context) : bundle_(context.reader) {
         const auto data = bundle_.read_section("runtime.json");
         const auto config = Json::parse(data.begin(), data.end());
         rows_ = positive(config, "rows", 2048);
@@ -232,9 +232,9 @@ class Transcriber final : public internal::IModel, public internal::ISpeechTrans
         topk_ = positive(config, "topk", experts_);
         expert_width_ = positive(config, "expert_width", 16384);
         audio_ = {
-            positive(config, "sample_rate", 48000), positive(config, "n_fft", 2048),
-            positive(config, "hop_length", 1024), positive(config, "mel_bins", 512),
-            positive(config, "audio_frames", 8192), positive(config, "subsampling_factor", 32),
+            positive(config, "sample_rate", 48000),      positive(config, "n_fft", 2048),
+            positive(config, "hop_length", 1024),        positive(config, "mel_bins", 512),
+            positive(config, "audio_frames", 8192),      positive(config, "subsampling_factor", 32),
             positive(config, "max_samples", 60 * 48000), config.at("preemphasis").get<float>(),
         };
         if ((audio_.fft & (audio_.fft - 1)) != 0 ||
@@ -273,23 +273,29 @@ class Transcriber final : public internal::IModel, public internal::ISpeechTrans
         }
     }
 
-    const char* task() const noexcept override { return internal::ISpeechTranscription::kTask.data(); }
+    const char* task() const noexcept override {
+        return internal::ISpeechTranscription::kTask.data();
+    }
 
     std::vector<internal::TaskInstance> task_bindings() override {
         return {internal::bind<internal::ISpeechTranscription>(*this, kFields)};
     }
 
-    TextResult run(const internal::SpeechTranscriptionRequest& request, internal::ConfigView config) override {
+    TextResult run(const internal::SpeechTranscriptionRequest& request,
+                   internal::ConfigView config) override {
         std::scoped_lock lock(mutex_);
         auto features = log_mel(audio_, request.audio, window_, mel_);
-        const auto samples = request.audio.samples.size() / (request.audio.channels ? request.audio.channels : 1);
+        const auto samples =
+            request.audio.samples.size() / (request.audio.channels ? request.audio.channels : 1);
         const int valid = static_cast<int>(samples / audio_.hop);
         const int audio_rows = (valid + audio_.factor - 1) / audio_.factor;
         const int prompt_rows = static_cast<int>(prefix_.size() + suffix_.size()) + audio_rows;
         const auto room = rows_ - prompt_rows;
-        const auto requested = internal::config_get<std::int64_t>(config, kFields, "max_new_tokens");
+        const auto requested =
+            internal::config_get<std::int64_t>(config, kFields, "max_new_tokens");
         if (requested && (*requested <= 0 || *requested > room))
-            throw internal::ConfigError("max_new_tokens exceeds Nemotron's available decoder capacity");
+            throw internal::ConfigError(
+                "max_new_tokens exceeds Nemotron's available decoder capacity");
         const auto limit = requested.value_or(std::min(max_tokens_, room));
 
         std::vector<std::int32_t> mask(audio_.frames, 1);
@@ -304,7 +310,8 @@ class Transcriber final : public internal::IModel, public internal::ISpeechTrans
             throw std::runtime_error("invalid Nemotron acoustic projection");
 
         HostTensor hidden{Bytes(static_cast<std::size_t>(prompt_rows) * row_bytes()),
-                          {prompt_rows, hidden_}, DType::kBFloat16};
+                          {prompt_rows, hidden_},
+                          DType::kBFloat16};
         auto* cursor = hidden.bytes.data();
         for (const auto token : prefix_) {
             embed(token, cursor);
@@ -342,7 +349,9 @@ class Transcriber final : public internal::IModel, public internal::ISpeechTrans
         return values;
     }
 
-    std::size_t row_bytes() const { return static_cast<std::size_t>(hidden_) * sizeof(std::uint16_t); }
+    std::size_t row_bytes() const {
+        return static_cast<std::size_t>(hidden_) * sizeof(std::uint16_t);
+    }
 
     void embed(int token, char* target) {
         // The vocabulary is shared by both the prompt and every decode step.
@@ -367,7 +376,8 @@ class Transcriber final : public internal::IModel, public internal::ISpeechTrans
                 it->second = bundle_.read_section(name->second);
             Tensor tensor{it->second.data(), info.shape, info.dtype};
             if (tensor.nbytes() != it->second.size())
-                throw std::runtime_error("Nemotron weight size differs from engine: " + name->second);
+                throw std::runtime_error("Nemotron weight size differs from engine: " +
+                                         name->second);
             input.emplace(info.name, std::move(tensor));
         }
     }
@@ -385,9 +395,9 @@ class Transcriber final : public internal::IModel, public internal::ISpeechTrans
         const auto count = static_cast<int>(hidden.shape.at(0));
         if (ids.numel() != static_cast<std::size_t>(count) * topk_ ||
             probabilities.numel() != ids.numel() || normalized.nbytes() != hidden.bytes.size() ||
-            shared.nbytes() != hidden.bytes.size() ||
-            ids.dtype != DType::kInt32 || probabilities.dtype != DType::kFloat32 ||
-            normalized.dtype != DType::kBFloat16 || shared.dtype != DType::kBFloat16)
+            shared.nbytes() != hidden.bytes.size() || ids.dtype != DType::kInt32 ||
+            probabilities.dtype != DType::kFloat32 || normalized.dtype != DType::kBFloat16 ||
+            shared.dtype != DType::kBFloat16)
             throw std::runtime_error("invalid Nemotron router outputs");
 
         std::vector<std::vector<Assignment>> dispatch(experts_);
@@ -416,11 +426,15 @@ class Transcriber final : public internal::IModel, public internal::ISpeechTrans
                 continue;
             Bytes activation(rows.size() * bytes);
             for (std::size_t i = 0; i < rows.size(); ++i)
-                std::memcpy(activation.data() + i * bytes, normalized_rows + rows[i].row * bytes, bytes);
+                std::memcpy(activation.data() + i * bytes, normalized_rows + rows[i].row * bytes,
+                            bytes);
             auto up = bundle_.read_section_range(up_name, id * matrix, matrix);
             auto down = bundle_.read_section_range(down_name, id * matrix, matrix);
             const auto result = expert.forward({
-                {"hidden", {activation.data(), {static_cast<std::int64_t>(rows.size()), hidden_}, DType::kBFloat16}},
+                {"hidden",
+                 {activation.data(),
+                  {static_cast<std::int64_t>(rows.size()), hidden_},
+                  DType::kBFloat16}},
                 {"up", {up.data(), {hidden_, expert_width_}, DType::kBFloat16}},
                 {"down", {down.data(), {expert_width_, hidden_}, DType::kBFloat16}},
             });
